@@ -490,7 +490,7 @@
   ]);
 
   E.apropos = ecranTexte("À propos", () => [
-    "#mp3-pp",
+    "#mp3-ROUGE",
     "Version|0.1 (simulation)",
     "Carte|ESP32-WROOM-32",
     "Écran|ST7735 1,8 po",

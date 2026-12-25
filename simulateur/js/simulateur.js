@@ -145,7 +145,7 @@
     const c = document.createElement("canvas"), k = 4;
     c.width = M.L * k; c.height = M.H * k;
     const cx = c.getContext("2d"); cx.imageSmoothingEnabled = false; cx.drawImage(ecran, 0, 0, c.width, c.height);
-    const a = document.createElement("a"); a.download = "mp3-pp-" + (M.courant ? M.courant.nom : "ecran") + ".png"; a.href = c.toDataURL(); a.click();
+    const a = document.createElement("a"); a.download = "mp3-ROUGE-" + (M.courant ? M.courant.nom : "ecran") + ".png"; a.href = c.toDataURL(); a.click();
   });
 
   // Taille de l'écran : « Auto » prend le plus grand agrandissement entier qui tient dans la fenêtre.

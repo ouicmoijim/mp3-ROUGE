@@ -17,7 +17,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0; }
 
 .page { display: grid; grid-template-columns: auto minmax(18rem, 25rem); gap: 2rem clamp(1.5rem, 3vw, 3rem); justify-content: center; align-items: start; padding: 1rem clamp(1rem, 2vw, 2rem); }
 .tete { display: grid; gap: .8rem; }
-.tete h1 { font: 400 clamp(3rem, 5vw, 4.6rem)/.8 var(--titre); letter-spacing: -.02em; color: var(--os); }
+.tete h1 { font: 400 clamp(2.6rem, 4.2vw, 4.4rem)/.8 var(--titre); letter-spacing: -.02em; color: var(--os); white-space: nowrap; }
 .tete h1::after { content: ""; display: block; height: 4px; margin-top: .5rem; background: linear-gradient(90deg, var(--rouge) 70%, var(--bleu) 70%); }
 .tete p { color: var(--cendre); }
 
