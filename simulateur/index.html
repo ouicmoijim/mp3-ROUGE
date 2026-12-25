@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mp3-pp · simulation de l'écran</title>
+<meta name="claude:search" content="Simulation interactive de l'écran 128 × 160 d'un lecteur MP3 fait maison sur ESP32. On navigue avec une seule molette rotative qui se clique dans les menus : albums, dossiers, artistes, réglages et lecture. Esthétique noire et rouge avec une spirale qui tourne, des cubes fil de fer qui flottent et un chat aux yeux en spirale au démarrage. Ressemble à un baladeur de type iPod.">
+<link rel="stylesheet" href="css/polices.css">
+<link rel="stylesheet" href="css/simulateur.css">
+</head>
+<body>
+<main class="page">
+  <section class="boitier-zone" aria-label="Le lecteur">
+    <div class="boitier">
+      <div class="vitre">
+        <canvas id="ecran" width="128" height="160" aria-label="Écran du lecteur, 128 par 160 pixels"></canvas>
+        <div class="grille-pixels" aria-hidden="true"></div>
+      </div>
+      <div class="cote">
+        <p class="marque">mp3-pp</p>
+        <div id="molette" class="molette" tabindex="0" role="button" aria-label="Encodeur rotatif : tourne avec la roulette ou les flèches, appuie avec Entrée" title="Glisse en rond pour tourner, appuie sans bouger pour cliquer. Tiens 0,6 s : retour. Tiens 1,5 s : accueil.">
+          <div id="anneau-appui" class="anneau-appui" aria-hidden="true"></div>
+          <div id="bague" class="bague" aria-hidden="true"><span class="repere"></span></div>
+          <div class="chapeau" aria-hidden="true"></div>
+        </div>
+        <ul class="aide-molette">
+          <li><b>Tourner</b> naviguer</li>
+          <li><b>Appui</b> choisir</li>
+          <li><b>Tenir</b> retour</li>
+          <li><b>Tenir longtemps</b> accueil</li>
+        </ul>
+      </div>
+    </div>
+    <p id="veille-texte" class="veille" aria-live="polite"></p>
+  </section>
+
+  <aside class="panneau">
+    <header class="tete">
+      <h1>mp3-pp</h1>
+      <p>La simulation de l'écran de mon lecteur MP3 : un ESP32-WROOM-32 et un écran ST7735 de 128 × 160, le même que celui de Buddy in a Bubble. Une seule commande : un encodeur rotatif avec bouton-poussoir.</p>
+    </header>
+    <section>
+      <h2>Commandes</h2>
+      <dl class="touches">
+        <dt>Tourner</dt><dd>Glisse en rond sur la molette, ou la roulette de la souris (sur la molette ou l'écran). Clavier : flèches.</dd>
+        <dt>Appui</dt><dd>Clique la molette sans bouger. Clavier : Entrée ou Espace.</dd>
+        <dt>Appui long</dt><dd>Tiens 0,6 s : retour. Clavier : Échap, ou tiens Entrée.</dd>
+        <dt>Très long</dt><dd>Tiens 1,5 s : l'accueil, d'où que tu sois. Clavier : H.</dd>
+        <dt>En lecture</dt><dd>La molette choisit ⏮, lecture/pause, ⏭ ou le volume ; l'appui lance. Sur le volume, l'appui entre dans le réglage, la molette règle, un autre appui ressort.</dd>
+      </dl>
+    </section>
+    <section>
+      <h2>Musique</h2>
+      <p>Au départ, c'est une bibliothèque d'exemple, muette, aux noms inventés. Choisis ton dossier de musique pour l'essayer avec tes vrais albums : les sous-dossiers deviennent les dossiers du lecteur, comme sur la carte SD.</p>
+      <div class="actions">
+        <label class="bouton">Choisir un dossier<input id="dossier-musique" type="file" webkitdirectory multiple hidden></label>
+        <label class="bouton bouton-trait">Des fichiers<input id="fichiers-musique" type="file" accept="audio/*,.mp3" multiple hidden></label>
+        <button id="exemple" class="bouton bouton-trait">Exemple</button>
+      </div>
+      <p id="etat-musique" class="note" aria-live="polite">Bibliothèque d'exemple (muette).</p>
+    </section>
+    <section>
+      <h2>Simulation</h2>
+      <div class="reglage"><label for="niveau-batterie">Batterie</label><input id="niveau-batterie" type="range" min="0" max="100"><output id="niveau-texte"></output></div>
+      <label class="case"><input id="en-charge" type="checkbox"> En charge</label>
+      <label class="case"><input id="rgb565" type="checkbox"> Couleurs 16 bits (RGB565), comme le vrai écran</label>
+      <label class="case"><input id="grille" type="checkbox"> Montrer les pixels</label>
+      <p class="note">Taille de l'écran</p>
+      <div class="actions serre">
+        <span class="groupe-zoom" role="group" aria-label="Taille de l'écran">
+          <button class="bouton bouton-trait" data-zoom="auto">Auto</button><button class="bouton bouton-trait" data-zoom="3">×3</button><button class="bouton bouton-trait" data-zoom="4">×4</button><button class="bouton bouton-trait" data-zoom="5">×5</button><button class="bouton bouton-trait" data-zoom="6">×6</button>
+        </span>
+      </div>
+      <div class="actions">
+        <button id="redemarrer" class="bouton bouton-trait">Redémarrer</button>
+        <button id="capture" class="bouton bouton-trait">Capture</button>
+      </div>
+      <p id="fps" class="note"></p>
+    </section>
+  </aside>
+</main>
+<script src="js/chat-vecteur.js"></script>
+<script src="js/noyau.js"></script>
+<script src="js/spirale.js"></script>
+<script src="js/trois-d.js"></script>
+<script src="js/bibliotheque.js"></script>
+<script src="js/lecteur.js"></script>
+<script src="js/ecrans.js"></script>
+<script src="js/simulateur.js"></script>
+</body>
+</html>
