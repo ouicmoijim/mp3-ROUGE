@@ -59,21 +59,26 @@ En lecture, la molette passe d'une case à l'autre (⏮, lecture/pause, ⏭, vol
 
 ## Les écrans
 
-<p align="center"><img src="docs/ecrans.png" alt="Albums, un album, la lecture, les artistes, les réglages"></p>
+<p align="center"><img src="docs/ecrans.png" alt="Albums, la lecture, le karaoké, l'égaliseur, les statistiques d'écoute"></p>
 
 Trois couleurs seulement : **noir parfait**, **rouge `#801616`** et **bleu `#161680`**. Le style vient de mon site : Roboto Serif très étroite et très grasse pour les titres et l'heure, Instrument Sans pour le texte, l'encadré rouge des titres et la spirale tracée « à la main ».
 
 | Écran | Ce qu'il montre |
 | --- | --- |
 | **Démarrage** | Mon logo de chat, vectorisé et en rouge. Ses yeux en spirale tournent sur eux-mêmes, puis « Coucou chaton » s'affiche une demi-seconde. Un appui passe l'animation. |
-| **Accueil** | La spirale qui tourne lentement. L'heure en gros (les deux-points en bleu), la batterie et son pourcentage. Quatre cubes fil de fer qui flottent, arêtes cachées en bleu : un album au hasard qui se retourne toutes les 5 s, les dossiers, les artistes et la roue dentée 3D des réglages. Chaque icône flotte aussi, indépendamment de son cube. En bas, ce qui joue : titre, artiste, temps et progression. |
+| **Accueil** | La spirale qui tourne lentement. L'heure en rouge, la batterie et son pourcentage. Quatre cubes fil de fer qui flottent, arêtes cachées en bleu : un album au hasard qui se retourne toutes les 5 s, les dossiers, les artistes et la roue dentée 3D des réglages. Chaque icône flotte aussi, indépendamment de son cube. En bas, tout en rouge, ce qui joue : titre, artiste, temps et progression. Choisie à la molette, seul son ▶ devient bleu ; un appui ouvre l'écran de lecture. |
 | **Albums** | Un carrousel de cubes, avec la pochette qui flotte dans chacun. |
 | **Album** | La pochette, les infos, « Tout jouer », « Aléatoire » et les pistes. |
 | **Dossiers, artistes** | Des listes, puis les albums du dossier ou de l'artiste. |
-| **Lecture** | Le cube flotte quand ça joue et se pose en pause. Titre, artiste, album, rang dans la file, temps écoulé et restant, aléatoire, répétition, et la rangée de commandes. |
-| **Réglages** | Luminosité, volume maximum, aléatoire, répétition, égaliseur, veille de l'écran, animations vives ou calmes, format de l'heure, batterie, mémoire, à propos, rejouer le démarrage. |
+| **Lecture** | La pochette seule, qui flotte quand ça joue et se pose en pause. Titre, artiste, album, rang dans la file, temps écoulé et durée totale, aléatoire, répétition, et la rangée de commandes : ⏮, lecture/pause, ⏭, volume et le micro du karaoké. |
+| **Karaoké** | Les paroles de la chanson. Synchronisées, la ligne en cours se remplit de rouge au rythme de la chanson ; les lignes à venir sont bleues, les lignes passées rouge pâle. En texte simple, la molette fait défiler. |
+| **Réglages** | Luminosité, volume maximum, aléatoire, répétition, égaliseur, statistiques, veille de l'écran, animations vives ou calmes, format de l'heure, batterie, mémoire, à propos, rejouer le démarrage. |
+| **Égaliseur** | 5 bandes (60 Hz, 250 Hz, 1 kHz, 4 kHz, 12 kHz) de -12 à +12 dB, reliées par une courbe. Préréglages : Plat, Basses, Rock, Électro, Voix, Acoustique, Aigus, Douce. Toucher une bande crée un réglage « Perso », gardé en mémoire. Avec de vrais fichiers, il s'entend vraiment. |
+| **Statistiques** | Le temps total écouté, puis le temps par artiste et par album, du plus écouté au moins écouté, avec une barre pour comparer. Seul le temps vraiment joué compte (pas les pauses ni les sauts). « Remettre à zéro » demande un deuxième appui. |
 
 Toutes les animations ont une version calme (Réglages → Animations).
+
+<p align="center"><img src="docs/karaoke.gif" width="256" alt="Le karaoké : la ligne chantée se remplit de rouge"></p>
 
 ## Avec ta vraie musique
 
@@ -86,7 +91,10 @@ Musique/            ← le dossier choisi
   Rock/             ← un « dossier » du lecteur
     Vertige/        ← un album (nom tiré de l'étiquette ID3, sinon du dossier)
       01 Tourne encore.mp3
+      01 Tourne encore.lrc   ← les paroles (facultatif)
 ```
+
+**Paroles du karaoké** : un fichier `.lrc` au même nom que la chanson donne des paroles synchronisées (`[01:23.45]` devant chaque ligne). Un `.txt` au même nom, ou les paroles rangées dans le MP3 (étiquette `USLT`, ou `TXXX:LYRICS`), donnent du texte simple. Deux chansons de l'exemple ont des paroles : « Coucou chaton » et « Douze arêtes ».
 
 ## Pour le firmware
 
@@ -102,6 +110,9 @@ Le simulateur est pensé pour passer tel quel sur l'ESP32-WROOM-32.
 | **Polices** | Les `.ttf` de `simulateur/polices/` se convertissent en polices lissées pour TFT_eSPI. |
 | **Encodeur** | CLK et DT sur deux broches avec interruption (quadrature, anti-rebond), SW sur une troisième avec pull-up. Seuils d'appui : `LONG` et `TRES_LONG` dans `simulateur.js`. |
 | **Reprise** | La dernière piste, la position et le volume sont gardés (`localStorage` dans le simulateur, NVS sur la carte). |
+| **Égaliseur** | 5 filtres biquad (plateau grave, 3 en cloche, plateau aigu), comme dans la simulation (`lecteur.js`) ; sur l'ESP32, ils se calculent sur les échantillons avant l'I2S. |
+| **Statistiques** | Gardées dans un `stats.json` sur la carte SD, écrit toutes les quelques secondes d'écoute (comme dans la simulation). |
+| **Paroles** | Le `.lrc` se lit depuis la SD à l'ouverture du karaoké, ligne par ligne : pas besoin de tout garder en mémoire. |
 
 ## Fichiers
 
@@ -117,8 +128,8 @@ mp3-ROUGE/
     │   ├── spirale.js           la spirale du fond, en tables
     │   ├── trois-d.js           moteur 3D fil de fer : cubes, icônes, roue dentée, pochettes
     │   ├── ecrans.js            tous les écrans
-    │   ├── bibliotheque.js      dossiers, albums, artistes, étiquettes ID3
-    │   ├── lecteur.js           lecture, file d'attente, volume, égaliseur
+    │   ├── bibliotheque.js      dossiers, albums, artistes, étiquettes ID3, paroles
+    │   ├── lecteur.js           lecture, file d'attente, volume, égaliseur, statistiques
     │   ├── simulateur.js        boucle d'affichage, encodeur, veille, RGB565
     │   └── chat-vecteur.js      le chat vectorisé, les yeux à part
     ├── polices/                 polices figées (.ttf, .woff2) et leurs licences

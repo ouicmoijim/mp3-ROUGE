@@ -41,11 +41,45 @@
   let graine = 7;
   const hasard = () => ((graine = (graine * 16807) % 2147483647) / 2147483647);
 
+  // ---------- paroles ----------
+  /** Lit des paroles : un fichier .lrc ([mm:ss.xx] devant chaque ligne) donne des paroles synchronisées ;
+   *  sinon, c'est du texte simple. Rend { sync, lignes: [{ t, texte }] } ou null. */
+  B.lireParoles = (texte) => {
+    texte = (texte || "").replace(/\u0000/g, "").replace(/^\ufeff/, "");
+    if (!texte.trim()) return null;
+    const lignes = [];
+    let sync = false;
+    for (const brute of texte.replace(/\r/g, "").split("\n")) {
+      const temps = [...brute.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+      const reste = brute.replace(/\[[^\]]*\]/g, "").trim();
+      if (temps.length) {
+        sync = true;
+        for (const m of temps) lignes.push({ t: +m[1] * 60 + parseFloat(m[2].replace(":", ".")), texte: reste });
+      } else if (!/^\[[a-z]+:.*\]$/i.test(brute.trim())) lignes.push({ t: NaN, texte: reste });
+    }
+    if (sync) return { sync, lignes: lignes.filter((l) => isFinite(l.t)).sort((a, b) => a.t - b.t) };
+    while (lignes.length && !lignes[0].texte) lignes.shift();
+    return lignes.length ? { sync: false, lignes } : null;
+  };
+
+  // Paroles inventées pour deux chansons d'exemple, réparties sur la durée de la chanson.
+  const PAROLES = {
+    "Coucou chaton": ["Coucou chaton, t'es réveillé ?", "Le soleil tape sur le plancher", "Tes yeux qui tournent, tournent encore", "Une spirale, un peu d'or", "", "Coucou chaton, viens ici", "On fait la sieste, on fait la nuit", "Tes moustaches sur l'oreiller", "Coucou chaton, t'es réveillé ?"],
+    "Douze arêtes": ["Douze arêtes et pas de face", "Je flotte au centre de l'espace", "Fil de fer rouge, contour bleu", "Je tourne un peu, je tourne un peu", "", "Huit coins, six côtés vides", "Dans le noir, je reste lucide", "Douze arêtes et pas de face", "Je flotte, je flotte, je passe"],
+  };
+  const parolesExemple = (piste) => {
+    const vers = PAROLES[piste.titre];
+    if (!vers) return null;
+    const debut = 6, pas = (piste.duree - debut - 12) / vers.length;
+    return { sync: true, lignes: vers.map((texte, i) => ({ t: debut + i * pas, texte })) };
+  };
+
   B.chargerExemple = () => {
     graine = 7;
     const albums = EXEMPLE.map(([dossier, artiste, titre, annee, motif, a, b, pistes]) => {
       const al = { titre, artiste, annee, dossier, pochette: pochette(motif, a, b), pistes: [] };
       al.pistes = pistes.map((t, i) => ({ titre: t, artiste, album: al, no: i + 1, duree: Math.round(140 + hasard() * 160) }));
+      al.pistes.forEach((p) => (p.paroles = parolesExemple(p)));
       return al;
     });
     B.remplir(albums, true);
@@ -79,7 +113,7 @@
     let i = 0;
     if (tete[5] & 0x40 && version >= 3) i += version === 4 ? synchro(o, 0) : ((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]) + 4;
     const v2 = version === 2, lgId = v2 ? 3 : 4, lgTete = v2 ? 6 : 10;
-    const noms = v2 ? { TT2: "titre", TP1: "artiste", TAL: "album", TRK: "no", TYE: "annee", PIC: "image" } : { TIT2: "titre", TPE1: "artiste", TPE2: "artisteAlbum", TALB: "album", TRCK: "no", TYER: "annee", TDRC: "annee", APIC: "image" };
+    const noms = v2 ? { TT2: "titre", TP1: "artiste", TAL: "album", TRK: "no", TYE: "annee", PIC: "image", ULT: "paroles" } : { TIT2: "titre", TPE1: "artiste", TPE2: "artisteAlbum", TALB: "album", TRCK: "no", TYER: "annee", TDRC: "annee", APIC: "image", USLT: "paroles" };
     while (i + lgTete < o.length) {
       const id = String.fromCharCode(...o.subarray(i, i + lgId));
       if (!/^[A-Z0-9]+$/.test(id)) break;
@@ -95,6 +129,18 @@
         if (enc === 1 || enc === 2) { while (j + 1 < d.length && (d[j] || d[j + 1])) j += 2; j += 2; } else { while (j < d.length && d[j]) j++; j++; }
         if (mime.indexOf("/") < 0) mime = "image/" + mime.toLowerCase().replace("jpg", "jpeg");
         tags.image = new Blob([d.subarray(j)], { type: mime });
+      } else if (id === "TXXX" && !tags.paroles) {
+        // Certains logiciels rangent les paroles dans TXXX:LYRICS (ou UNSYNCEDLYRICS)
+        const enc = d[0]; let j = 1;
+        if (enc === 1 || enc === 2) { while (j + 1 < d.length && (d[j] || d[j + 1])) j += 2; } else { while (j < d.length && d[j]) j++; }
+        const desc = texte(d.subarray(1, j), enc).toUpperCase();
+        j += enc === 1 || enc === 2 ? 2 : 1;
+        if (/^(UNSYNCED)?LYRICS$|^USLT$/.test(desc)) tags.paroles = decodeur(enc).decode(d.subarray(j));
+      } else if (cle === "paroles" && !tags.paroles) {
+        // langue (3 octets), description terminée par 0, puis le texte
+        const enc = d[0]; let j = 4;
+        if (enc === 1 || enc === 2) { while (j + 1 < d.length && (d[j] || d[j + 1])) j += 2; j += 2; } else { while (j < d.length && d[j]) j++; j++; }
+        tags.paroles = decodeur(enc).decode(d.subarray(j));
       } else if (cle && !tags[cle]) tags[cle] = texte(d.subarray(1), d[0]);
       i += lgTete + t;
     }
@@ -130,7 +176,10 @@
 
   /** Charge une liste de fichiers (choisis avec un sélecteur de dossier). avancer(n, total) montre le progrès. */
   B.charger = async (fichiers, avancer) => {
-    fichiers = [...fichiers].filter((f) => /\.(mp3|m4a|ogg|opus|flac|wav)$/i.test(f.name));
+    fichiers = [...fichiers];
+    const sansExt = (f) => (f.webkitRelativePath || f.name).replace(/\.[^./]+$/, "").toLowerCase();
+    const fichiersParoles = new Map(fichiers.filter((f) => /\.(lrc|txt)$/i.test(f.name)).map((f) => [sansExt(f), f]));
+    fichiers = fichiers.filter((f) => /\.(mp3|m4a|ogg|opus|flac|wav)$/i.test(f.name));
     if (!fichiers.length) return 0;
     const albums = new Map();
     let n = 0;
@@ -146,7 +195,11 @@
       if (!albums.has(cle)) albums.set(cle, { titre: nomAlbum, artiste: artisteAlbum, annee: parseInt(tags.annee) || 0, dossier, pochette: null, image: null, pistes: [] });
       const al = albums.get(cle);
       if (!al.image && tags.image) al.image = tags.image;
-      al.pistes.push({ titre: tags.titre || f.name.replace(/\.[^.]+$/, "").replace(/^\d+[\s._-]*/, ""), artiste: tags.artiste || artisteAlbum, album: al, no: parseInt(tags.no) || 0, duree: NaN, fichier: f, nomFichier: f.name });
+      let paroles = null;
+      const fp = fichiersParoles.get(sansExt(f));
+      if (fp) { try { paroles = B.lireParoles(await fp.text()); } catch (e) {} }
+      if (!paroles && tags.paroles) paroles = B.lireParoles(tags.paroles);
+      al.pistes.push({ titre: tags.titre || f.name.replace(/\.[^.]+$/, "").replace(/^\d+[\s._-]*/, ""), artiste: tags.artiste || artisteAlbum, album: al, no: parseInt(tags.no) || 0, duree: NaN, fichier: f, nomFichier: f.name, paroles });
       if (++n % 5 === 0 && avancer) avancer(n, fichiers.length);
     }
     const liste = [...albums.values()];

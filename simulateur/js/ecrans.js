@@ -44,6 +44,12 @@
       if (niveau > 0) { x.beginPath(); x.arc(px + 5, py + 3.5, 3, -0.9, 0.9); x.stroke(); }
       if (niveau > 15) { x.beginPath(); x.arc(px + 5, py + 3.5, 5.5, -0.9, 0.9); x.stroke(); }
     },
+    micro(x, px, py, c) {
+      x.fillStyle = c; x.strokeStyle = c; x.lineWidth = 1;
+      x.beginPath(); x.roundRect(px + 1, py, 4, 6, 2); x.fill();
+      x.beginPath(); x.arc(px + 3, py + 4, 3.2, 0.15, Math.PI - 0.15); x.stroke();
+      x.fillRect(px + 2.5, py + 7, 1, 2); x.fillRect(px + 1, py + 9, 4, 1);
+    },
     suivante(x, px, py, c) { x.fillStyle = c; x.fillRect(px + 7, py, 1, 7); x.beginPath(); x.moveTo(px + 1, py); x.lineTo(px + 7, py + 3.5); x.lineTo(px + 1, py + 7); x.fill(); },
   });
 
@@ -54,8 +60,8 @@
   };
 
   // ---------- barre de progression ----------
-  const progression = (x, gx, dx, y, f, epais = 2) => {
-    x.fillStyle = C.bleu; x.fillRect(gx, y, dx - gx, 1);
+  const progression = (x, gx, dx, y, f, epais = 2, piste = C.bleu) => {
+    x.fillStyle = piste; x.fillRect(gx, y, dx - gx, 1);
     const w = Math.round((dx - gx) * M.borner(f, 0, 1));
     x.fillStyle = C.rouge; x.fillRect(gx, y - (epais - 1), w, epais);
     x.fillRect(gx + w - 1, y - 2, 3, 5);
@@ -75,6 +81,7 @@
       lignes.forEach((l, i) => {
         const y = Math.round(haut + (i - e.defil) * h);
         if (y < haut - h || y > M.H) return;
+        if (l.entete) { M.ecrire(x, l.texte, 4, y + h - 4, { taille: 10, police: P.titre }); x.fillStyle = C.bleu; x.fillRect(4, y + h - 2, 116, 1); return; }
         const sel = i === e.sel;
         const couleur = sel ? C.noir : C.rouge, couleur2 = sel ? C.noir : C.bleu;
         if (sel) { x.fillStyle = C.rouge; x.fillRect(0, y, 125, h - 1); }
@@ -82,12 +89,16 @@
         if (l.icone) { l.icone(x, gx, y + Math.round((h - 9) / 2), couleur); gx += 13; }
         if (l.image) { const k = h - 4; cadreImage(x, l.image, gx, y + 2, k); gx += k + 5; }
         const det = l.detail ? M.largeur(x, l.detail, 8, P.texte) + 6 : 0;
-        const ty = l.sous ? y + 10 : y + Math.round(h / 2) + 3;
+        const ty = l.sous || l.barre !== undefined ? y + 10 : y + Math.round(h / 2) + 3;
         if (sel && !e.edition) M.defilant(x, l.texte, gx, ty, 121 - gx - det, { taille: 9, couleur }, t);
         else M.defilant(x, l.texte, gx, ty, 121 - gx - det, { taille: 9, couleur }, 0);
         if (l.sous) M.defilant(x, l.sous, gx, y + 19, 121 - gx, { taille: 7, police: P.texte, couleur: couleur2 }, 0);
         if (l.detail) M.ecrire(x, l.detail, 121, ty, { taille: 8, police: P.texte, couleur: couleur2, align: "right" });
         if (l.dessinDetail) l.dessinDetail(x, 121, ty, sel, t);
+        if (l.barre !== undefined) {
+          x.fillStyle = sel ? C.noir : C.bleu; x.fillRect(gx, y + h - 4, 121 - gx, 1);
+          x.fillStyle = sel ? C.noir : C.rouge; x.fillRect(gx, y + h - 5, Math.max(1, Math.round((121 - gx) * l.barre)), 2);
+        }
       });
       x.restore();
       // ascenseur
@@ -159,10 +170,10 @@
   // ACCUEIL : spirale, heure, batterie, quatre cubes qui flottent, barre de lecture.
   // =====================================================================
   const CUBES = [
-    { nom: "Albums", cx: 33, cy: 54, ry: 0.55, graine: 1 },
-    { nom: "Dossiers", cx: 95, cy: 54, ry: -0.55, graine: 2 },
-    { nom: "Artistes", cx: 33, cy: 100, ry: 0.55, graine: 3 },
-    { nom: "Réglages", cx: 95, cy: 100, ry: -0.55, graine: 4 },
+    { nom: "Albums", cx: 33, cy: 51, ry: 0.55, graine: 1 },
+    { nom: "Dossiers", cx: 95, cy: 51, ry: -0.55, graine: 2 },
+    { nom: "Artistes", cx: 33, cy: 98, ry: 0.55, graine: 3 },
+    { nom: "Réglages", cx: 95, cy: 98, ry: -0.55, graine: 4 },
   ];
   const ALLER = ["albums", "dossiers", "artistes", "reglages", "lecture"];
   const albumAuHasard = (sauf) => {
@@ -215,15 +226,9 @@
           },
         });
       });
-      // L'heure, en gros. Les deux-points en bleu.
+      // L'heure, tout en rouge.
       const [h, m] = M.heure();
-      const tl = 30;
-      let gx = 3;
-      M.ecrire(x, h, gx, 27, { taille: tl, police: P.horloge, contour: 3 });
-      gx += M.largeur(x, h, tl, P.horloge) + 1;
-      M.ecrire(x, ":", gx, 25, { taille: tl, police: P.horloge, couleur: C.bleu, contour: 3 });
-      gx += M.largeur(x, ":", tl, P.horloge) + 1;
-      M.ecrire(x, m, gx, 27, { taille: tl, police: P.horloge, contour: 3 });
+      M.ecrire(x, h + ":" + m, 3, 19, { taille: 20, police: P.horloge, contour: 3 });
       M.dessinerBatterie(x, 126, 3, t);
       this.barre(x, e, t);
     },
@@ -231,16 +236,16 @@
     barre(x, e, t) {
       const Lc = M.lecteur, p = Lc.piste;
       x.fillStyle = C.noir; x.fillRect(0, 124, M.L, 36);
-      x.fillStyle = e.sel === 4 ? C.rouge : C.bleu;
-      x.fillRect(0, 124, M.L, e.sel === 4 ? 2 : 1);
-      if (!p) { M.ecrire(x, "Rien en lecture", 4, 145, { taille: 9 }); return; }
-      M.encadre(x, p.titre, 3, 137, { taille: 10, lmax: 108, t });
-      I.lecture(x, 118, 129, Lc.joue);
-      M.defilant(x, p.artiste, 3, 148, 122, { taille: 8, couleur: C.bleu }, t);
+      x.fillStyle = C.rouge; x.fillRect(0, 124, M.L, 1);
+      const choisie = e.sel === 4;
+      if (!p) { M.ecrire(x, "Rien en lecture", 4, 145, { taille: 9 }); I.lecture(x, 118, 129, false, choisie ? C.bleu : C.rouge); return; }
+      M.defilant(x, p.titre, 3, 136, 108, { taille: 9, police: P.titre }, t);
+      I.lecture(x, 118, 129, Lc.joue, choisie ? C.bleu : C.rouge);
+      M.defilant(x, p.artiste, 3, 148, 122, { taille: 8 }, t);
       const d = Lc.duree();
       M.ecrire(x, M.temps(Lc.position), 3, 158, { taille: 7, police: P.texte });
       M.ecrire(x, M.temps(d), 125, 158, { taille: 7, police: P.texte, align: "right" });
-      progression(x, 24, 104, 155, Lc.position / d);
+      progression(x, 24, 104, 155, Lc.position / d, 2, C.rouge);
     },
     tourner(e, s) { e.sel = (e.sel + s + 5) % 5; },
     cliquer(e) {
@@ -386,6 +391,13 @@
   // RÉGLAGES
   // =====================================================================
   const VEILLES = [15, 30, 60, 300, 0];
+  /** 3 h 12 min, 34 min, 45 s */
+  const dureeCourte = (sec) => {
+    sec = Math.floor(sec || 0);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+    return h ? h + " h " + String(m).padStart(2, "0") : m ? m + " min" : sec + " s";
+  };
+  M.dureeCourte = dureeCourte;
   const nomVeille = (s) => (s === 0 ? "Jamais" : s < 60 ? s + " s" : s / 60 + " min");
   const cycle = (liste, v, s = 1) => liste[(liste.indexOf(v) + s + liste.length) % liste.length];
   const barresLum = (x, droite, y, sel) => {
@@ -400,7 +412,8 @@
     { nom: "Volume max", edition: true, valeur: () => M.reglages.volumeMax + " %", changer: (s) => { M.reglages.volumeMax = M.borner(M.reglages.volumeMax + s * 10, 30, 100); M.lecteur.appliquerVolume(); } },
     { nom: "Aléatoire", valeur: () => (M.reglages.aleatoire ? "Oui" : "Non"), changer: () => { M.reglages.aleatoire = !M.reglages.aleatoire; M.lecteur.changerAleatoire(); } },
     { nom: "Répéter", valeur: () => ({ non: "Non", album: "Album", une: "Une" })[M.reglages.repeter], changer: (s) => (M.reglages.repeter = cycle(["non", "album", "une"], M.reglages.repeter, s)) },
-    { nom: "Égaliseur", valeur: () => M.reglages.egaliseur, changer: (s) => { M.reglages.egaliseur = cycle(M.lecteur.egaliseurs, M.reglages.egaliseur, s); M.lecteur.appliquerEq(); } },
+    { nom: "Égaliseur", valeur: () => M.reglages.egaliseur + " ›", ouvrir: "egaliseur" },
+    { nom: "Statistiques", valeur: () => dureeCourte(M.stats.total) + " ›", ouvrir: "statistiques" },
     { nom: "Veille de l'écran", valeur: () => nomVeille(M.reglages.veille), changer: (s) => (M.reglages.veille = cycle(VEILLES, M.reglages.veille, s)) },
     { nom: "Animations", valeur: () => (M.calme() ? "Calmes" : "Vives"), changer: () => (M.reglages.animations = M.calme() ? "vives" : "calmes") },
     { nom: "Heure", valeur: () => (M.reglages.format24 ? "24 h" : "12 h"), changer: () => (M.reglages.format24 = !M.reglages.format24) },
@@ -520,13 +533,37 @@
     ];
   });
 
+  /** Coupe un texte en lignes qui tiennent dans la largeur l. */
+  const couper = (x, texte, l, taille, police) => {
+    const mots = texte.split(/\s+/).filter(Boolean), lignes = [];
+    let cour = "";
+    for (const m of mots) {
+      const essai = cour ? cour + " " + m : m;
+      if (cour && M.largeur(x, essai, taille, police) > l) { lignes.push(cour); cour = m; } else cour = essai;
+    }
+    if (cour) lignes.push(cour);
+    return lignes.length ? lignes : [""];
+  };
+
+  /** Le volume, quand on le règle (lecture et karaoké). */
+  const boiteVolume = (x, y, fort, actif) => {
+    const Lc = M.lecteur;
+    x.globalAlpha = fort;
+    x.fillStyle = C.noir; x.fillRect(14, y, 100, 16);
+    x.strokeStyle = actif ? C.bleu : C.rouge; x.lineWidth = 1; x.strokeRect(14.5, y + 0.5, 99, 15);
+    M.ecrire(x, "Vol", 18, y + 11, { taille: 8, police: P.titre });
+    for (let i = 0; i < 30; i++) { x.fillStyle = i < Lc.volume ? C.rouge : C.bleu; x.fillRect(35 + i * 2, y + 4, 1, 8); }
+    M.ecrire(x, String(Lc.volume), 110, y + 11, { taille: 8, police: P.texte, align: "right" });
+    x.globalAlpha = 1;
+  };
+
   // =====================================================================
-  // LECTURE EN COURS
+  // LECTURE EN COURS : seulement la pochette, qui flotte.
   // =====================================================================
   E.lecture = {
     // La molette choisit une commande de la rangée du bas ; un appui la lance.
     // Sur « Volume », un appui fait entrer dans le réglage : la molette règle, un appui ressort.
-    COMMANDES: ["precedente", "lecture", "suivante", "volume"],
+    COMMANDES: ["precedente", "lecture", "suivante", "volume", "karaoke"],
     entrer(e) { e.choix = 1; e.volume = false; e.vol = -10; e.calme = 1; },
     dessiner(x, e, t, dt) {
       M.spirale.dessiner(x, dt, 0.35);
@@ -535,16 +572,22 @@
       M.ecrire(x, h + ":" + m, 4, 12, { taille: 12, police: P.horloge, contour: 3 });
       M.dessinerBatterie(x, 126, 3, t);
       if (!p) { M.ecrire(x, "Rien en lecture", 64, 80, { taille: 9, align: "center", contour: 3 }); M.ecrire(x, "Choisis un album", 64, 92, { taille: 8, police: P.texte, couleur: C.bleu, align: "center", contour: 3 }); return; }
-      // Le cube flotte quand ça joue, et se pose en pause.
-      e.calme = M.lisser(e.calme, Lc.joue ? 1 : 0.15, 2, dt);
+      // La pochette flotte : elle monte et descend, se balance et s'incline. En pause, elle ralentit.
+      e.calme = M.lisser(e.calme, Lc.joue ? 1 : 0.35, 2, dt);
       e.t = (e.t || 0) + dt * e.calme;
-      const tt = e.t;
-      const f = T.flotter(tt, 7, 1.2);
-      const pose = T.pose({ cx: 64 + f.dx, cy: 52 + f.dy, s: 22, rx: -0.3 + f.rx, ry: 0.5 + f.ry + (M.calme() ? 0 : tt * 0.15), rz: f.rz, d: 9 });
-      const g = T.flotter(tt + 4, 8, 1.3);
-      T.cube(x, pose, {
-        contenu: (x) => T.image(x, T.pose({ cx: pose.cx + g.dx, cy: pose.cy + g.dy, s: 22, rx: g.rx - 0.1, ry: g.ry + Math.sin(tt * 0.3) * 0.25, rz: g.rz, d: 9 }), p.album.pochette, 0.74),
+      const tt = e.t, bouge = M.calme() ? 0 : 1;
+      const haut = Math.sin(tt * 1.25) * 3.5 * bouge; // -3,5 à +3,5 pixels
+      const pose = T.pose({
+        cx: 64 + Math.sin(tt * 0.7) * 2 * bouge, cy: 50 + haut, s: 28, d: 9,
+        rx: (Math.sin(tt * 0.9 + 1) * 0.22) * bouge, ry: Math.sin(tt * 0.6) * 0.3 * bouge, rz: Math.sin(tt * 0.8 + 2) * 0.05 * bouge,
       });
+      // L'ombre bleue sous la pochette : plus petite quand la pochette monte.
+      const lo = 22 + haut * 1.6;
+      x.fillStyle = C.bleu;
+      x.beginPath(); x.ellipse(pose.cx, 85, Math.max(8, lo), 1.6, 0, 0, Math.PI * 2); x.fill();
+      // un fond noir sous la pochette, pour la détacher de la spirale
+      x.fillStyle = C.noir; x.fillRect(pose.cx - 30, pose.cy - 30, 60, 60);
+      T.image(x, pose, p.album.pochette, 1);
       x.fillStyle = C.noir; x.fillRect(0, 88, M.L, 72);
       M.encadre(x, p.titre, 3, 100, { taille: 11, lmax: 122, t });
       // Aléatoire et répétition, en bleu, au bout de la ligne de l'artiste.
@@ -558,32 +601,23 @@
       const d = Lc.duree();
       progression(x, 3, 125, 132, Lc.position / d);
       M.ecrire(x, M.temps(Lc.position), 3, 142, { taille: 7, police: P.texte });
-      M.ecrire(x, "-" + M.temps(d - Lc.position), 125, 142, { taille: 7, police: P.texte, align: "right" });
+      M.ecrire(x, M.temps(d), 125, 142, { taille: 7, police: P.texte, align: "right" });
       // La rangée de commandes : la case choisie est pleine (rouge), les autres en contour.
-      const largeurCase = 26, x0 = 64 - (largeurCase * 4 + 3 * 3) / 2;
+      const lc = 22, x0 = 64 - (lc * 5 + 4 * 3) / 2;
       this.COMMANDES.forEach((c, i) => {
-        const gx = Math.round(x0 + i * (largeurCase + 3)), gy = 146, choisi = e.choix === i;
-        const actif = choisi && e.volume;
+        const gx = Math.round(x0 + i * (lc + 3)), gy = 146, choisi = e.choix === i, actif = choisi && e.volume;
         x.fillStyle = choisi ? (actif ? C.bleu : C.rouge) : C.noir;
-        x.fillRect(gx, gy, largeurCase, 13);
-        if (!choisi) { x.strokeStyle = C.bleu; x.lineWidth = 1; x.strokeRect(gx + 0.5, gy + 0.5, largeurCase - 1, 12); }
-        const coul = choisi ? (actif ? C.rouge : C.noir) : C.rouge, cx = gx + largeurCase / 2;
+        x.fillRect(gx, gy, lc, 13);
+        if (!choisi) { x.strokeStyle = C.bleu; x.lineWidth = 1; x.strokeRect(gx + 0.5, gy + 0.5, lc - 1, 12); }
+        const coul = choisi ? (actif ? C.rouge : C.noir) : C.rouge, cx = gx + lc / 2;
         if (c === "precedente") I.precedente(x, cx - 4, gy + 3, coul);
         else if (c === "suivante") I.suivante(x, cx - 4, gy + 3, coul);
         else if (c === "lecture") I.lecture(x, cx - 3, gy + 3, Lc.joue, coul);
-        else I.volume(x, cx - 7, gy + 3, coul, Lc.volume);
+        else if (c === "volume") I.volume(x, cx - 6, gy + 3, coul, Lc.volume);
+        else I.micro(x, cx - 3, gy + 2, coul);
       });
-      // Le réglage du volume.
       const v = e.volume ? 1 : M.borner((e.vol + 1.2 - t) / 0.25, 0, 1);
-      if (v > 0) {
-        x.globalAlpha = v;
-        x.fillStyle = C.noir; x.fillRect(14, 70, 100, 16);
-        x.strokeStyle = e.volume ? C.bleu : C.rouge; x.lineWidth = 1; x.strokeRect(14.5, 70.5, 99, 15);
-        M.ecrire(x, "Vol", 18, 81, { taille: 8, police: P.titre });
-        for (let i = 0; i < 30; i++) { x.fillStyle = i < Lc.volume ? C.rouge : C.bleu; x.fillRect(35 + i * 2, 74, 1, 8); }
-        M.ecrire(x, String(Lc.volume), 110, 81, { taille: 8, police: P.texte, align: "right" });
-        x.globalAlpha = 1;
-      }
+      if (v > 0) boiteVolume(x, 70, v, e.volume);
     },
     tourner(e, s) {
       if (e.volume) { M.lecteur.changerVolume(s); e.vol = M.maintenant; return; }
@@ -592,10 +626,221 @@
     cliquer(e) {
       const c = this.COMMANDES[e.choix];
       if (c === "volume") { e.volume = !e.volume; e.vol = M.maintenant; }
+      else if (c === "karaoke") M.aller("karaoke");
       else if (c === "lecture") M.lecteur.basculer();
       else if (c === "suivante") M.lecteur.suivante();
       else M.lecteur.precedente();
     },
     retour(e) { if (e.volume) { e.volume = false; e.vol = M.maintenant; return; } M.retour(); },
+  };
+
+  // =====================================================================
+  // KARAOKÉ : les paroles de la chanson. Synchronisées (.lrc), la ligne chantée
+  // se remplit de rouge ; en texte simple, la molette fait défiler.
+  // =====================================================================
+  const TK = 10, HL = 12; // taille et hauteur de ligne des paroles
+  E.karaoke = {
+    entrer(e) { e.defil = null; e.vol = -10; e.lu = 0; e.piste = null; },
+    /** Prépare les lignes coupées pour la piste (gardées tant qu'elle ne change pas). */
+    preparer(x, e, p) {
+      if (e.piste === p) return;
+      e.piste = p; e.blocs = []; e.defil = null; e.lu = 0;
+      if (!p.paroles) return;
+      let y = 0;
+      for (const l of p.paroles.lignes) {
+        const lignes = l.texte ? couper(x, l.texte, 118, TK, P.titre) : ["· · ·"];
+        e.blocs.push({ t: l.t, lignes, y, h: lignes.length * HL + 4, vide: !l.texte });
+        y += lignes.length * HL + 4;
+      }
+      e.hauteur = y;
+    },
+    dessiner(x, e, t, dt) {
+      fond(x);
+      const Lc = M.lecteur, p = Lc.piste;
+      M.dessinerBatterie(x, 126, 3, t);
+      I.micro(x, 4, 2, C.bleu);
+      if (!p) { M.ecrire(x, "Rien en lecture", 64, 80, { taille: 9, align: "center" }); return; }
+      M.encadre(x, p.titre, 13, 11, { taille: 9, lmax: 84, t });
+      M.defilant(x, p.artiste, 4, 22, 120, { taille: 7, police: P.texte, couleur: C.bleu }, t);
+      this.preparer(x, e, p);
+      const haut = 27, bas = 143;
+      x.save(); x.beginPath(); x.rect(0, haut, M.L, bas - haut); x.clip();
+      if (!p.paroles) {
+        M.ecrire(x, "Pas de paroles", 64, 74, { taille: 11, police: P.titre, align: "center" });
+        M.ecrire(x, "pour cette chanson.", 64, 86, { taille: 8, police: P.texte, align: "center" });
+        M.ecrire(x, "Mets un fichier .lrc au même", 64, 104, { taille: 7, police: P.texte, couleur: C.bleu, align: "center" });
+        M.ecrire(x, "nom que la chanson, à côté.", 64, 113, { taille: 7, police: P.texte, couleur: C.bleu, align: "center" });
+      } else if (p.paroles.sync) {
+        // La ligne en cours : la dernière dont le temps est passé.
+        const pos = Lc.position;
+        let i = -1;
+        e.blocs.forEach((b, k) => { if (b.t <= pos) i = k; });
+        const cour = e.blocs[Math.max(0, i)];
+        const cible = cour.y + cour.h / 2 - (haut + bas) / 2 + haut;
+        e.defil = e.defil === null ? cible : M.lisser(e.defil, cible, M.calme() ? 60 : 7, dt);
+        e.blocs.forEach((b, k) => {
+          const y0 = b.y - e.defil;
+          if (y0 > bas || y0 + b.h < haut) return;
+          const suiv = e.blocs[k + 1];
+          // Durée de la ligne : jusqu'à la suivante, sans traîner si la pause est longue.
+          const lettres = b.lignes.join(" ").length;
+          const duree = Math.min((suiv ? suiv.t : Lc.duree()) - b.t, 1.2 + lettres * 0.11);
+          const fait = k < i ? 1 : k > i ? 0 : M.borner((pos - b.t) / Math.max(0.3, duree), 0, 1);
+          const total = b.lignes.reduce((s, l) => s + M.largeur(x, l, TK, P.titre), 0);
+          let reste = fait * total;
+          b.lignes.forEach((l, j) => {
+            const y = Math.round(y0 + (j + 1) * HL);
+            const w = M.largeur(x, l, TK, P.titre), gx = Math.round(64 - w / 2);
+            if (k !== i) {
+              // déjà chantée : rouge pâle ; à venir : bleu
+              x.globalAlpha = k < i ? 0.45 : 1;
+              M.ecrire(x, l, gx, y, { taille: TK, police: P.titre, couleur: k < i ? C.rouge : C.bleu });
+              x.globalAlpha = 1;
+              return;
+            }
+            M.ecrire(x, l, gx, y, { taille: TK, police: P.titre, couleur: C.bleu });
+            const part = M.borner(reste, 0, w);
+            reste -= w;
+            if (part > 0) {
+              x.save(); x.beginPath(); x.rect(gx - 1, y - HL, part + 1, HL + 4); x.clip();
+              M.ecrire(x, l, gx, y, { taille: TK, police: P.titre });
+              x.restore();
+            }
+          });
+        });
+      } else {
+        // Texte simple : tout en rouge, la molette fait défiler.
+        const max = Math.max(0, e.hauteur - (bas - haut - 8));
+        e.lu = M.borner(e.lu, 0, max);
+        e.defil = e.defil === null ? 0 : M.lisser(e.defil, e.lu, 14, dt);
+        e.blocs.forEach((b) => b.lignes.forEach((l, j) => {
+          const y = Math.round(haut + 2 + b.y + (j + 1) * HL - e.defil);
+          if (y > haut - 2 && y < bas + HL) M.ecrire(x, b.vide ? "" : l, 64, y, { taille: TK, police: P.titre, align: "center" });
+        }));
+      }
+      x.restore();
+      // Le bas : progression, temps, lecture.
+      const d = Lc.duree();
+      progression(x, 3, 125, 148, Lc.position / d);
+      M.ecrire(x, M.temps(Lc.position), 3, 158, { taille: 7, police: P.texte });
+      M.ecrire(x, M.temps(d), 125, 158, { taille: 7, police: P.texte, align: "right" });
+      I.lecture(x, 61, 151, Lc.joue);
+      const v = M.borner((e.vol + 1.2 - t) / 0.25, 0, 1);
+      if (v > 0) boiteVolume(x, 72, v, false);
+    },
+    tourner(e, s) {
+      const p = M.lecteur.piste;
+      if (p && p.paroles && !p.paroles.sync) { e.lu += s * HL * 2; return; }
+      M.lecteur.changerVolume(s); e.vol = M.maintenant;
+    },
+    cliquer() { M.lecteur.basculer(); },
+  };
+
+  // =====================================================================
+  // ÉGALISEUR : 5 bandes de -12 à +12 dB, et des préréglages.
+  // =====================================================================
+  E.egaliseur = {
+    entrer(e) { e.sel = 0; e.edition = false; e.aff = M.lecteur.gains().slice(); },
+    dessiner(x, e, t, dt) {
+      fond(x);
+      M.entete(x, "Égaliseur", t);
+      const Lc = M.lecteur, gains = Lc.gains();
+      // Préréglage
+      const choisi0 = e.sel === 0, edite0 = choisi0 && e.edition;
+      if (choisi0) { x.fillStyle = edite0 ? C.bleu : C.rouge; x.fillRect(0, 22, 125, 14); }
+      const c0 = choisi0 ? (edite0 ? C.rouge : C.noir) : C.rouge;
+      M.ecrire(x, "Préréglage", 4, 32, { taille: 9, couleur: c0 });
+      M.ecrire(x, edite0 ? "‹ " + M.reglages.egaliseur + " ›" : M.reglages.egaliseur, 121, 32, { taille: 9, police: P.titre, couleur: choisi0 ? c0 : C.bleu, align: "right" });
+      // Les curseurs : 0 dB au milieu, ±12 dB aux bouts.
+      const y0 = 46, y1 = 124, mil = (y0 + y1) / 2, k = (y1 - y0) / 24;
+      const col = (i) => 16 + i * 24;
+      x.fillStyle = C.bleu;
+      for (let gx = 4; gx < 124; gx += 3) x.fillRect(gx, Math.round(mil), 1, 1); // ligne du 0 dB, en pointillé
+      M.ecrire(x, "+12", 3, y0 + 3, { taille: 6, police: P.texte, couleur: C.bleu });
+      M.ecrire(x, "-12", 3, y1 + 2, { taille: 6, police: P.texte, couleur: C.bleu });
+      e.aff = e.aff.map((v, i) => M.lisser(v, gains[i], M.calme() ? 60 : 14, dt));
+      // La courbe qui relie les curseurs.
+      const pts = e.aff.map((g, i) => [col(i), mil - g * k]);
+      x.strokeStyle = C.rouge; x.lineWidth = 1; x.lineJoin = "round";
+      x.beginPath(); x.moveTo(4, pts[0][1]); x.lineTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i]; x.bezierCurveTo((ax + bx) / 2, ay, (ax + bx) / 2, by, bx, by); }
+      x.lineTo(124, pts[4][1]); x.stroke();
+      Lc.BANDES.forEach((b, i) => {
+        const cx = col(i), choisi = e.sel === i + 1, edite = choisi && e.edition;
+        x.fillStyle = choisi ? C.rouge : C.bleu; x.fillRect(cx, y0, 1, y1 - y0);
+        const ky = Math.round(pts[i][1]);
+        x.fillStyle = C.noir; x.fillRect(cx - 6, ky - 4, 13, 9);
+        x.fillStyle = edite ? C.bleu : C.rouge;
+        if (choisi) x.fillRect(cx - 5, ky - 3, 11, 7);
+        else { x.strokeStyle = C.rouge; x.strokeRect(cx - 4.5, ky - 2.5, 10, 6); }
+        const g = gains[i], txt = (g > 0 ? "+" : "") + g;
+        M.ecrire(x, txt, cx + 0.5, 137, { taille: 7, police: P.texte, couleur: choisi ? C.rouge : C.bleu, align: "center" });
+        if (choisi) { const w = M.largeur(x, b.nom, 7, P.demi) + 4; x.fillStyle = C.rouge; x.fillRect(Math.round(cx - w / 2), 140, w, 9); }
+        M.ecrire(x, b.nom, cx + 0.5, 147, { taille: 7, police: P.demi, couleur: choisi ? C.noir : C.rouge, align: "center" });
+      });
+      M.ecrire(x, e.edition ? "Tourne pour régler, appuie pour finir" : "Appuie pour régler", 64, 158, { taille: 7, police: P.texte, couleur: C.bleu, align: "center" });
+    },
+    tourner(e, s) {
+      const Lc = M.lecteur;
+      if (!e.edition) { e.sel = M.borner(e.sel + s, 0, 5); return; }
+      if (e.sel === 0) {
+        const n = Lc.egaliseurs, i = n.indexOf(M.reglages.egaliseur);
+        M.reglages.egaliseur = n[(i + s + n.length) % n.length];
+      } else {
+        // Toucher une bande fait passer en « Perso », à partir des réglages actuels.
+        if (M.reglages.egaliseur !== "Perso") M.reglages.eqPerso = Lc.gains().slice();
+        M.reglages.egaliseur = "Perso";
+        M.reglages.eqPerso[e.sel - 1] = M.borner(M.reglages.eqPerso[e.sel - 1] + s, -12, 12);
+      }
+      Lc.appliquerEq();
+      M.sauverReglages();
+    },
+    cliquer(e) { e.edition = !e.edition; },
+    retour(e) { if (e.edition) { e.edition = false; return; } M.retour(); },
+  };
+
+  // =====================================================================
+  // STATISTIQUES D'ÉCOUTE : le total, par artiste et par album.
+  // =====================================================================
+  E.statistiques = {
+    entrer(e) { e.sel = 1; e.confirmer = 0; },
+    lignes() {
+      const S = M.stats;
+      const trier = (o) => Object.entries(o).filter(([, v]) => v >= 1).sort((a, b) => b[1] - a[1]);
+      const art = trier(S.artistes), alb = trier(S.albums);
+      const max = (l) => (l.length ? l[0][1] : 1);
+      const L = [{ entete: true, texte: "Artistes" }];
+      if (!art.length) L.push({ texte: "Rien encore", detail: "" });
+      art.forEach(([n, v]) => L.push({ texte: n, detail: dureeCourte(v), barre: v / max(art) }));
+      L.push({ entete: true, texte: "Albums" });
+      if (!alb.length) L.push({ texte: "Rien encore", detail: "" });
+      alb.forEach(([n, v]) => { const [titre, artiste] = n.split("\u0000"); L.push({ texte: titre + " · " + artiste, detail: dureeCourte(v), barre: v / max(alb) }); });
+      L.push({ entete: true, texte: "" });
+      L.push({ texte: "Remettre à zéro", icone: (x, px, py, c) => { x.strokeStyle = c; x.lineWidth = 1; x.beginPath(); x.arc(px + 4.5, py + 4.5, 3.5, 0.6, 5.6); x.stroke(); } });
+      return L;
+    },
+    dessiner(x, e, t, dt) {
+      fond(x);
+      M.entete(x, "Écoute", t);
+      // Le total, en gros.
+      M.ecrire(x, dureeCourte(M.stats.total), 4, 42, { taille: 20, police: P.horloge });
+      M.ecrire(x, "écoutées en tout", 4, 51, { taille: 7, police: P.texte, couleur: C.bleu });
+      const lignes = this.lignes();
+      if (e.confirmer > M.maintenant) lignes[lignes.length - 1].texte = "Appuie encore pour effacer";
+      L.dessiner(x, e, lignes, t, dt, { haut: 56, h: 18 });
+    },
+    tourner(e, s) {
+      const l = this.lignes();
+      let i = e.sel;
+      do i += s; while (i > 0 && i < l.length - 1 && l[i].entete);
+      e.sel = M.borner(i, 1, l.length - 1);
+      if (l[e.sel].entete) e.sel -= s;
+    },
+    cliquer(e) {
+      const l = this.lignes();
+      if (e.sel !== l.length - 1) return;
+      if (e.confirmer > M.maintenant) { M.effacerStats(); e.confirmer = 0; e.sel = 1; M.bulle("Statistiques effacées"); }
+      else e.confirmer = M.maintenant + 3;
+    },
   };
 })();

@@ -16,25 +16,48 @@
   audio.preload = "auto";
   let url = null, contexte = null, filtres = null;
 
-  const EQ = { Plat: [0, 0, 0], Basses: [7, 0, -1], Voix: [-2, 5, 1], Aigus: [-1, 0, 6], Rock: [5, -2, 4] };
-  L.egaliseurs = Object.keys(EQ);
+  // Égaliseur à 5 bandes, de -12 à +12 dB. « Perso » garde les réglages faits à la main.
+  L.BANDES = [
+    { f: 60, nom: "60", type: "lowshelf" },
+    { f: 250, nom: "250", type: "peaking" },
+    { f: 1000, nom: "1k", type: "peaking" },
+    { f: 4000, nom: "4k", type: "peaking" },
+    { f: 12000, nom: "12k", type: "highshelf" },
+  ];
+  L.PRESETS = {
+    Plat: [0, 0, 0, 0, 0],
+    Basses: [8, 5, 0, -1, -1],
+    Rock: [5, 2, -2, 3, 5],
+    "Électro": [6, 3, -1, 2, 5],
+    Voix: [-3, -1, 4, 3, 0],
+    Acoustique: [3, 1, 1, 2, 3],
+    Aigus: [-2, -1, 0, 4, 7],
+    Douce: [2, 1, -1, -2, -4],
+    Perso: null,
+  };
+  L.egaliseurs = Object.keys(L.PRESETS);
+  if (!L.PRESETS.hasOwnProperty(M.reglages.egaliseur)) M.reglages.egaliseur = "Plat";
+  if (!Array.isArray(M.reglages.eqPerso) || M.reglages.eqPerso.length !== 5) M.reglages.eqPerso = [0, 0, 0, 0, 0];
+  L.gains = () => (M.reglages.egaliseur === "Perso" ? M.reglages.eqPerso : L.PRESETS[M.reglages.egaliseur]);
 
   function brancherAudio() {
     if (contexte) return;
     try {
       contexte = new AudioContext();
       const src = contexte.createMediaElementSource(audio);
-      const bas = contexte.createBiquadFilter(); bas.type = "lowshelf"; bas.frequency.value = 180;
-      const mil = contexte.createBiquadFilter(); mil.type = "peaking"; mil.frequency.value = 1800; mil.Q.value = 0.9;
-      const haut = contexte.createBiquadFilter(); haut.type = "highshelf"; haut.frequency.value = 6000;
-      src.connect(bas).connect(mil).connect(haut).connect(contexte.destination);
-      filtres = [bas, mil, haut];
+      filtres = L.BANDES.map((b) => {
+        const f = contexte.createBiquadFilter();
+        f.type = b.type; f.frequency.value = b.f;
+        if (b.type === "peaking") f.Q.value = 1.1;
+        return f;
+      });
+      filtres.reduce((av, f) => av.connect(f), src).connect(contexte.destination);
       L.appliquerEq();
     } catch (e) { contexte = null; }
   }
   L.appliquerEq = () => {
     if (!filtres) return;
-    (EQ[M.reglages.egaliseur] || EQ.Plat).forEach((g, k) => (filtres[k].gain.value = g));
+    L.gains().forEach((g, k) => (filtres[k].gain.value = g));
   };
   L.appliquerVolume = () => { audio.volume = Math.pow(L.volume / 30, 2) * (M.reglages.volumeMax / 100); };
 
@@ -111,8 +134,33 @@
     return L.piste.duree;
   };
 
+  // ---------- statistiques d'écoute : temps total, par artiste, par album ----------
+  // Sur la carte, elles iront dans un fichier stats.json sur la SD.
+  const S = (M.stats = { total: 0, artistes: {}, albums: {} });
+  try { Object.assign(S, JSON.parse(localStorage.getItem("mp3pp-stats") || "{}")); } catch (e) {}
+  let aSauver = 0;
+  M.sauverStats = () => { try { localStorage.setItem("mp3pp-stats", JSON.stringify(S)); } catch (e) {} aSauver = 0; };
+  M.effacerStats = () => { S.total = 0; S.artistes = {}; S.albums = {}; M.sauverStats(); };
+  const compter = (dt) => {
+    const p = L.piste, al = p.album;
+    S.total += dt;
+    S.artistes[p.artiste] = (S.artistes[p.artiste] || 0) + dt;
+    const cle = al.titre + "\u0000" + al.artiste;
+    S.albums[cle] = (S.albums[cle] || 0) + dt;
+    if ((aSauver += dt) > 5) M.sauverStats();
+  };
+  addEventListener("pagehide", () => M.sauverStats());
+
   L.avancer = (dt) => {
     if (!L.piste) return;
+    const avant = L.position;
+    L.avancerPosition(dt);
+    // On ne compte que le temps vraiment écouté (pas les sauts ni les pauses).
+    const d = L.position - avant;
+    if (L.joue && d > 0 && d < 1) compter(d);
+  };
+
+  L.avancerPosition = (dt) => {
     if (L.piste.fichier) {
       L.position = audio.currentTime || 0;
       if (L.joue && audio.ended) L.suivante(true);
