@@ -139,3 +139,7 @@ mp3-ROUGE/
 ## Crédits
 
 Logo du chat, design et projet : Jim Trépanier Martel. Polices [Roboto Serif](https://github.com/googlefonts/RobotoSerif) et [Instrument Sans](https://github.com/Instrument/instrument-sans), sous licence SIL Open Font License 1.1 (voir `simulateur/polices/`).
+
+## Mon site
+
+Mes autres projets sont sur [mon site](https://jimtrepaniermartel.ocmj.workers.dev).
